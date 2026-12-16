@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Rangefinder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rangefinder">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--y:#ffd60a;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;background:#000;color:#fff;overflow:hidden;overscroll-behavior:none;font:15px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#app{height:100dvh;display:flex;flex-direction:column;padding-top:var(--sat);padding-bottom:var(--sab)}
+
+#top{height:48px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px}
+#top .ic{width:44px;height:44px;display:grid;place-items:center}
+#top .ic.on{color:var(--y)}
+#bAspect{font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,.7);border-radius:20px;padding:3px 9px;margin-left:2px}
+#bAspect:disabled{opacity:.4}
+#title{flex:1;text-align:center;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--y);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+
+#stage{position:relative;width:100%;flex:0 1 auto;aspect-ratio:3/4;max-height:calc(100dvh - var(--sat) - var(--sab) - 48px - 210px);margin:0 auto;overflow:hidden;background:#000;touch-action:none}
+#view{position:absolute;inset:0;width:100%;height:100%}
+#grid{position:absolute;inset:0;pointer-events:none;display:none;
+ background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(66.66% + .5px),transparent 0),
+ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(33.33% + .5px),transparent 0,transparent calc(66.66% - .5px),rgba(255,255,255,.35) 0,rgba(255,255,255,.35) calc(66.66% + .5px),transparent 0)}
+#grid.on{display:block}
+#blink{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .2s}
+#blink.on{opacity:1;transition:none}
+#ev{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:none;align-items:center;gap:6px;color:var(--y);font-size:12px;font-weight:600;pointer-events:none;background:rgba(0,0,0,.35);padding:6px 9px;border-radius:14px}
+#ev.on{display:flex}
+
+#zoom{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:4px;padding:3px;border-radius:30px;background:rgba(0,0,0,.25)}
+#zoom button{width:40px;height:40px;display:grid;place-items:center}
+#zoom span{width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;font-size:10px;font-weight:700;transition:all .15s}
+#zoom .on span{width:38px;height:38px;font-size:12px;color:var(--y)}
+
+#adj{position:absolute;left:12px;right:12px;bottom:62px;padding:12px 14px;border-radius:14px;background:rgba(30,30,30,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:none}
+#adj.on{display:block}
+#adj label{display:grid;grid-template-columns:92px minmax(0,1fr) 36px;align-items:center;gap:10px;font-size:13px;height:36px}
+#adj output{text-align:right;font:12px ui-monospace,Menlo,monospace}
+#adj .reset{color:var(--y);font-size:13px;font-weight:600;display:block;margin:4px auto 0;height:32px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-9.5px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+
+#lower{flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;min-height:210px}
+#tabs{display:none;justify-content:center;gap:22px;height:22px;align-items:center}
+#tabs.on{display:flex}
+#tabs button{font-size:11px;font-weight:600;letter-spacing:.06em;color:rgba(255,255,255,.45);height:22px}
+#tabs button.on{color:#fff}
+#strip{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 2px;scrollbar-width:none;scroll-snap-type:x proximity;height:84px;flex:none}
+#strip::-webkit-scrollbar{display:none}
+.chip{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;gap:5px;scroll-snap-align:center}
+.chip canvas{width:56px;height:56px;border-radius:9px;background:rgba(255,255,255,.08);border:2px solid transparent;transition:transform .3s}
+.chip.on canvas{border-color:var(--y)}
+.chip b{font-size:10px;font-weight:400;color:rgba(255,255,255,.8);white-space:nowrap;max-width:64px;overflow:hidden;text-overflow:ellipsis}
+.chip.on b{color:var(--y);font-weight:600}
+
+#cats{display:flex;gap:22px;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;height:30px;align-items:center;padding:0 50%;flex:none}
+#cats::-webkit-scrollbar{display:none}
+#cats button{font-size:13px;font-weight:600;letter-spacing:.04em;flex:none;height:30px}
+#cats button.on{color:var(--y)}
+
+#bottom{height:104px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px}
+#bThumb{width:52px;height:52px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);position:relative}
+#bThumb img{width:100%;height:100%;object-fit:cover;display:none}
+#bThumb.has img{display:block}
+#badge{position:absolute;top:-1px;right:-1px;min-width:18px;height:18px;border-radius:9px;background:var(--y);color:#000;font-size:11px;font-weight:700;display:none;place-items:center;padding:0 4px}
+#badge.on{display:grid}
+#shutter{width:78px;height:78px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center}
+#shutter::after{content:"";width:64px;height:64px;border-radius:50%;background:#fff;transition:transform .12s}
+#shutter:active::after{transform:scale(.88)}
+#bFlip{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center}
+.rot{transition:transform .3s}
+
+.sheet{position:fixed;inset:0;z-index:20;background:#000;display:none;flex-direction:column;padding-top:var(--sat);padding-bottom:var(--sab)}
+.sheet.on{display:flex}
+.sheet header{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex:none}
+.sheet header b{font-size:17px}
+.sheet header button{color:var(--y);font-size:17px;height:44px;padding:0 4px}
+#vImg{flex:1;min-height:0;display:grid;place-items:center;padding:8px}
+#vImg img{max-width:100%;max-height:100%;object-fit:contain;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#vBar{display:flex;gap:10px;padding:12px 16px 16px;justify-content:center;align-items:center}
+.btn{height:48px;padding:0 22px;border-radius:24px;background:var(--y);color:#000;font-weight:700;font-size:16px}
+.btn.alt{background:rgba(255,255,255,.14);color:#fff}
+#vHint{text-align:center;font-size:12px;color:rgba(255,255,255,.55);padding:0 20px 6px}
+
+#settings .body{overflow-y:auto;padding:4px 16px 24px}
+.group{background:#1c1c1e;border-radius:12px;margin:14px 0 6px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 14px;border-bottom:1px solid #2c2c2e;gap:12px}
+.row:last-child{border-bottom:0}
+.row small{color:rgba(255,255,255,.55)}
+.note{font-size:13px;color:rgba(255,255,255,.6);padding:4px 4px 0;line-height:1.45}
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;position:absolute;margin:0}
+.sw i{position:absolute;inset:0;border-radius:16px;background:#39393d;transition:background .2s;pointer-events:none}
+.sw i::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+i{background:#34c759}
+.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--y);outline-offset:2px}
+select{font:inherit;font-size:16px;color:#fff;background:#2c2c2e;border:0;border-radius:8px;height:34px;padding:0 10px}
+
+#start{position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
+#start.off{display:none}
+#start img{width:96px;height:96px;border-radius:22px}
+#start h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
+#start p{color:rgba(255,255,255,.65);max-width:320px;line-height:1.45}
+#start .install{font-size:13px;background:#1c1c1e;border-radius:12px;padding:12px 14px;max-width:340px;color:rgba(255,255,255,.8);display:none}
+#start .install.on{display:block}
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 56px);transform:translate(-50%,-10px);background:var(--y);color:#000;font-size:13px;font-weight:600;padding:8px 14px;border-radius:20px;opacity:0;transition:all .25s;z-index:40;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button class="ic rot" id="bTorch" aria-label="Luce" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+    </button>
+    <button id="bAspect" class="rot">4:3</button>
+    <div id="title"></div>
+    <button class="ic rot" id="bAdj" aria-label="Regolazioni">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
+    <button class="ic rot" id="bSet" aria-label="Impostazioni">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <main id="stage">
+    <canvas id="view"></canvas>
+    <div id="grid"></div>
+    <div id="ev"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2"/></svg><span id="evv">0.0</span></div>
+    <div id="blink"></div>
+    <div id="adj">
+      <label>Intensità <input type="range" id="aInt" min="0" max="100" value="100"><output id="oInt">100</output></label>
+      <label>Grana <input type="range" id="aGrain" min="0" max="200" value="100"><output id="oGrain">100</output></label>
+      <label>Vignettatura <input type="range" id="aVig" min="0" max="200" value="100"><output id="oVig">100</output></label>
+      <label>Esposizione <input type="range" id="aEv" min="-20" max="20" value="0"><output id="oEv">0.0</output></label>
+      <button class="reset" id="aReset">Ripristina</button>
+    </div>
+    <div id="zoom"></div>
+  </main>
+
+  <div id="lower">
+    <nav id="tabs">
+      <button data-tab="lens">OBIETTIVO</button>
+      <button data-tab="film">PELLICOLA</button>
+      <button data-tab="flash">FLASH</button>
+    </nav>
+    <div id="strip"></div>
+    <nav id="cats"></nav>
+    <footer id="bottom">
+      <button id="bThumb" class="rot" aria-label="Ultima foto"><img id="thumbImg" alt=""><span id="badge"></span></button>
+      <button id="shutter" aria-label="Scatta"></button>
+      <button id="bFlip" class="rot" aria-label="Cambia fotocamera">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 9a8 8 0 0 0-14.3-3.3L4 8M4 15a8 8 0 0 0 14.3 3.3L20 16"/><path d="M4 3v5h5M20 21v-5h-5"/></svg>
+      </button>
+    </footer>
+  </div>
+</div>
+
+<section class="sheet" id="viewer">
+  <header><button id="vClose">Fotocamera</button><b id="vCount"></b><button id="vDel">Elimina</button></header>
+  <div id="vImg"><img id="vPic" alt="Foto scattata"></div>
+  <div id="vHint">Tocca “Salva in Foto”, poi “Salva immagine”. Oppure tieni premuta la foto.</div>
+  <div id="vBar">
+    <button class="btn alt" id="vPrev" aria-label="Precedente">‹</button>
+    <button class="btn" id="vSave">Salva in Foto</button>
+    <button class="btn alt" id="vNext" aria-label="Successiva">›</button>
+  </div>
+</section>
+
+<section class="sheet" id="settings">
+  <header><b>Impostazioni</b><button id="sClose">Fine</button></header>
+  <div class="body">
+    <div class="group">
+      <div class="row">Salva subito dopo lo scatto <label class="sw"><input type="checkbox" id="sAuto"><i></i></label></div>
+      <div class="row">Griglia <label class="sw"><input type="checkbox" id="sGrid"><i></i></label></div>
+      <div class="row">Qualità JPEG
+        <select id="sQ"><option value="0.92">Alta</option><option value="0.97">Massima</option></select>
+      </div>
+      <div class="row">Risoluzione fotocamera <small id="sRes">–</small></div>
+    </div>
+    <p class="note">Con “Salva subito” dopo ogni scatto si apre il pannello Condividi: scegli “Salva immagine” e la foto va in Foto. Le foto non salvate restano nella miniatura in basso finché l'app è aperta.</p>
+    <div class="group">
+      <div class="row">Gesti</div>
+    </div>
+    <p class="note">Trascina in verticale sul mirino per l'esposizione · pizzica per lo zoom · scorri in orizzontale per cambiare categoria · .5 / 1 / 2 / T cambiano obiettivo.</p>
+    <p class="note">I look sono emulazioni originali ispirate alle rese Leica, Fujifilm, Polaroid, alle pellicole classiche e al sistema Hipstamatic; non sono le ricette dei produttori.</p>
+  </div>
+</section>
+
+<div id="start">
+  <img src="icon-180.png" alt="">
+  <h1>Rangefinder</h1>
+  <p>Look Leica, Fujifilm, Polaroid, pellicola e Hipsta applicati dal vivo nel mirino.</p>
+  <button class="btn" id="go">Avvia fotocamera</button>
+  <div class="install" id="install">Per usarla come un'app: tocca <b>Condividi</b> in Safari, poi <b>Aggiungi alla schermata Home</b>.</div>
+</div>
+<div id="toast"></div>
+<video id="video" playsinline muted autoplay style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+<script type="module" src="app.js"></script>
+</body>
+</html>
